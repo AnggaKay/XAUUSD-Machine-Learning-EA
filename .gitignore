@@ -1,0 +1,145 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environment
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# Data
+data/training/*.csv
+data/features/*.npy
+data/features/*.pkl
+
+# Models (Di-hosting di Hugging Face)
+models/*.h5
+models/*.pkl
+models/*.pth
+models/*.pt
+*.joblib
+
+# Logs & Txt
+logs/
+*.log
+*.log.*
+*.txt
+!requirements.txt
+!CMakeLists.txt
+
+# Config (sensitive)
+config/secrets.yaml
+config/api_keys.yaml
+*.env
+
+# Database
+database/*.db
+database/*.sqlite
+
+# Cache
+.cache/
+.pytest_cache/
+
+# Coverage
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+
+# MyPy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Temporary & Obsolete files
+*.tmp
+*.bak
+*.swp
+*.orig
+*.old
+*.lock
+*.ps1
+*.bat
+best_params.json
+
+# Output Dumps
+plots/
+scratch/
+.opencode/
+
+# MetaTrader 4 Compiled & Logs
+*.ex4
+mt4/*.log
+mt4/*.txt
+
+# ==========================================
+# FULL WHITELIST MODE (Mencegah file sampah)
+# ==========================================
+# Blokir semua file terlebih dahulu
+*
+
+# Izinkan folder git internal
+!.git/
+!.gitignore
+
+# Izinkan Root Files inti
+!README.md
+!requirements.txt
+!run_bot_v6.py
+
+# Izinkan folder inti
+!src/
+!scripts/
+!mt4/
+
+# Di dalam src/, blokir scalpdaily usang, lalu izinkan file intinya
+src/scalpdaily/*
+!src/scalpdaily/features_reduced.py
+!src/scalpdaily/data/
+!src/scalpdaily/bridge.py
+!src/scalpdaily/volatility.py
+
+# Di dalam scripts/, blokir semua, lalu izinkan file intinya
+scripts/*
+!scripts/train_optuna.py
+!scripts/train_sideways.py
+
+# Di dalam mt4/, blokir semua, lalu izinkan file intinya
+mt4/*
+!mt4/ScalpDaily_ML_EA_v6.mq4
+!mt4/ScalpDaily_DataCollector.mqh
+!mt4/ScalpDaily_OrderEngine.mqh
+!mt4/ScalpDaily_Bridge.mqh
