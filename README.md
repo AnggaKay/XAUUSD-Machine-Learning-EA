@@ -52,7 +52,7 @@ kay_trade/
 
 ## 📥 Model AI (Hugging Face)
 *Penting: Karena berukuran besar dan berbentuk binari, file model AI (`*.joblib`) tidak disimpan di GitHub.*
-Model dapat diunduh secara terpisah atau dipanggil melalui *Hugging Face Hub*. Lihat penjelasan lengkap mengenai metrik *benchmark* model pada repositori Hugging Face proyek ini.
+Model dapat diunduh secara terpisah atau dipanggil melalui *Hugging Face Hub*. Lihat penjelasan lengkap mengenai metrik *benchmark* model pada repositori Hugging Face proyek ini : https://huggingface.co/anggakayy/xauusd-regime-switching-ensemble
 
 ## 🚀 Setup & Cara Menjalankan
 1. Instalasi dependensi: `pip install -r requirements.txt`
