@@ -114,6 +114,11 @@ def main():
     reset_day()
     last_beat = 0.0
     last_stat_hour = -1
+    
+    # State tracking internal untuk Dynamic Threshold
+    global_last_signal_direction = None
+    global_last_loss_direction = None
+    global_last_loss_pips = 0.0
 
     while True:
         try:
@@ -178,15 +183,22 @@ def main():
                 time.sleep(2)
                 continue
 
-            # -- Stat harian per jam -------------------------------------------
+            # -- Real-Time Tracker Sync (Setiap Tick) --------------------------
             try:
+                tracker = read_tracker()
+                daily_profit = float(tracker.get("profit_usd", 0.0))
+                daily_loss   = float(tracker.get("loss_pips", 0.0))
+                cons_loss    = int(tracker.get("consecutive_losses", 0))
+                
+                # Deteksi kekalahan secara real-time dari MT4
+                if daily_loss > global_last_loss_pips:
+                    global_last_loss_direction = global_last_signal_direction
+                    log.warning(f"  [LOSS DETECTED] MT4 lapor rugi. Arah kalah: {global_last_loss_direction}. Consec={cons_loss}")
+                global_last_loss_pips = daily_loss
+                
                 current_hour = int(bar_key.split(":")[0])
                 if current_hour != last_stat_hour:
                     last_stat_hour = current_hour
-                    tracker = read_tracker()
-                    daily_profit = float(tracker.get("profit_usd", 0.0))
-                    daily_loss   = float(tracker.get("loss_pips", 0.0))
-                    cons_loss    = int(tracker.get("consecutive_losses", 0))
                     log.info(
                         f"  [DAILY STATS] profit=${daily_profit:.2f} | "
                         f"loss_pips={daily_loss:.0f} | consec_loss={cons_loss} | "
@@ -213,6 +225,7 @@ def main():
 
             # -- Direction & Regime Switch -------------------------------------
             is_sideways_mode = False
+            force_sideways = (cons_loss >= 3)
             
             # H1 Macro Trend
             current_price = bars_main["close"].iloc[-1] if not bars_main.empty else 0.0
@@ -224,10 +237,26 @@ def main():
             if bull_exp or bear_exp:
                 side = "BUY" if bull_exp else "SELL"
                 is_aligned = (side == h1_trend) or (h1_trend == "BOTH")
-                dynamic_ml_min = 0.700 if is_aligned else 0.850
+                dynamic_ml_min = 0.950 if side == global_last_loss_direction else (0.700 if is_aligned else 0.850)
                 allow, prob = ml.check(bars_main, threshold=dynamic_ml_min)
                 market_regime = f"BREAKOUT (Giant Candle)"
-            elif current_adx > 20:
+            elif force_sideways or current_adx <= 20:
+                side = get_sideways_direction(bars_main)
+                if side is None:
+                    if bar_key != last_log_state_bar_key:
+                        mode_str = "AUTO-SWITCH" if force_sideways else "SIDEWAYS"
+                        log.info(f"  [{bar_key}] {mode_str} (ADX={current_adx:.1f}) -> No edge signal")
+                        last_log_state_bar_key = bar_key
+                    time.sleep(2)
+                    continue
+                    
+                is_aligned = (side == h1_trend) or (h1_trend == "BOTH")
+                dynamic_ml_min = 0.950 if side == global_last_loss_direction else (0.700 if is_aligned else 0.850)
+                allow, prob = ml.check_sideways(bars_main, threshold=dynamic_ml_min)
+                mode_str = "AUTO-SWITCH" if force_sideways else "SIDEWAYS"
+                market_regime = f"{mode_str} (ADX={current_adx:.1f})"
+                is_sideways_mode = True
+            else:
                 side = get_direction(bars_main)
                 if side is None:
                     if bar_key != last_log_state_bar_key:
@@ -237,23 +266,9 @@ def main():
                     continue
                     
                 is_aligned = (side == h1_trend) or (h1_trend == "BOTH")
-                dynamic_ml_min = 0.700 if is_aligned else 0.850
+                dynamic_ml_min = 0.950 if side == global_last_loss_direction else (0.700 if is_aligned else 0.850)
                 allow, prob = ml.check(bars_main, threshold=dynamic_ml_min)
                 market_regime = f"TREND (ADX={current_adx:.1f})"
-            else:
-                side = get_sideways_direction(bars_main)
-                if side is None:
-                    if bar_key != last_log_state_bar_key:
-                        log.info(f"  [{bar_key}] SIDEWAYS (ADX={current_adx:.1f}) -> No edge signal")
-                        last_log_state_bar_key = bar_key
-                    time.sleep(2)
-                    continue
-                    
-                is_aligned = (side == h1_trend) or (h1_trend == "BOTH")
-                dynamic_ml_min = 0.700 if is_aligned else 0.850
-                allow, prob = ml.check_sideways(bars_main, threshold=dynamic_ml_min)
-                market_regime = f"SIDEWAYS (ADX={current_adx:.1f})"
-                is_sideways_mode = True
 
             # -- Spike Score (Only for logging now) ----------------------------
             spike = compute_spike(bars_main)
@@ -297,8 +312,9 @@ def main():
             atr = calculate_m5_atr(bars_main, period=14)
             atr_pips = int(atr * 10)
             
-            # Asymmetric ATR Stop Loss (Anti-Jebakan)
-            dynamic_sl_pips = max(30, min(80, int(atr_pips * 1.5)))
+            # Asymmetric ATR Stop Loss (Inverted Dynamic SL)
+            # Jika volatilitas makin tinggi, SL makin KETAT (min 25 pips). Jika sepi, SL agak lebar (max 50 pips).
+            dynamic_sl_pips = max(25, min(50, int(50 - (atr_pips - 20) * 0.8)))
             
             if is_sideways_mode:
                 if prob >= 0.900:
@@ -382,6 +398,7 @@ def main():
             )
             
             last_trade_bar_key = bar_key
+            global_last_signal_direction = side
             total += 1
 
         except Exception as e:
