@@ -80,61 +80,48 @@ def read_daily_csvs(path: Path) -> pd.DataFrame:
     return combined[["timestamp", "open", "high", "low", "close", "volume"]]
 
 
-def simulate_v6_trade(c, h, l, i, n, direction, atr_pips=None):
+def simulate_v6_trade(c, h, l, i, n, direction, atr_val=3.0):
     entry = c[i]
     spread = 0.3
     
-    # Fixed Sideways TP and SL
-    sl_pips = 15
-    tp_pips = 20
-    be_pips = 10
-    trail_pips = 0
+    # Sideways Dynamic ATR based TP and SL (Pesimistic)
+    # SL is wider for sideways to avoid whipsaw, TP is tighter
+    atr_pips = max(10, int(atr_val * 10))
+    sl_pips = max(40, min(80, int(atr_pips * 1.5)))
+    tp_pips = max(40, min(50, int(atr_pips * 1.0)))
+    be_pips = 20
     
     sl_dist = sl_pips * PIP_PRICE
     tp_dist = tp_pips * PIP_PRICE
     be_dist = be_pips * PIP_PRICE
-    trail_dist = trail_pips * PIP_PRICE
-
-    best_price = entry
-    sl_moved_to_be = False
 
     if direction == "BUY":
         entry = entry + spread
         sl = entry - sl_dist
         tp = entry + tp_dist
         be_price = entry + be_dist
-        trail_activated = False
         for j in range(i + 1, min(i + 80, n)):
-            if h[j] >= tp: return tp_dist
-            if not trail_activated:
-                if h[j] >= be_price:
-                    sl = entry + 0.04
-                    trail_activated = True
-                elif l[j] <= sl: return l[j] - entry
-            else:
-                if trail_dist > 0:
-                    new_sl = h[j] - trail_dist
-                    if new_sl > sl + 0.005: sl = new_sl
-                if l[j] <= sl: return sl - entry
+            hit_sl = l[j] <= sl
+            hit_tp = h[j] >= tp
+            # Pesimistic: Jika keduanya tersentuh di lilin yang sama, anggap Loss!
+            if hit_sl: return sl - entry
+            if hit_tp: return tp_dist
+            if h[j] >= be_price:
+                sl = entry + 0.04
         return c[min(i + 79, n - 1)] - entry
         
     elif direction == "SELL":
         sl = entry + sl_dist
         tp = entry - tp_dist
         be_price = entry - be_dist
-        trail_activated = False
         for j in range(i + 1, min(i + 80, n)):
-            if (l[j] + spread) <= tp: return tp_dist
-            if not trail_activated:
-                if (l[j] + spread) <= be_price:
-                    sl = entry - 0.04
-                    trail_activated = True
-                elif (h[j] + spread) >= sl: return entry - (h[j] + spread)
-            else:
-                if trail_dist > 0:
-                    new_sl = (l[j] + spread) + trail_dist
-                    if new_sl < sl - 0.005: sl = new_sl
-                if (h[j] + spread) >= sl: return entry - sl
+            hit_sl = (h[j] + spread) >= sl
+            hit_tp = (l[j] + spread) <= tp
+            # Pesimistic: Jika keduanya tersentuh di lilin yang sama, anggap Loss!
+            if hit_sl: return entry - sl
+            if hit_tp: return tp_dist
+            if (l[j] + spread) <= be_price:
+                sl = entry - 0.04
         return entry - c[min(i + 79, n - 1)]
 
 
@@ -200,7 +187,7 @@ def compute_labels(df):
                 direction = "SELL"
                 
         if direction:
-            profit = simulate_v6_trade(c, h, l, i, n, direction)
+            profit = simulate_v6_trade(c, h, l, i, n, direction, atr5[i])
             profits[i] = profit
             labels[i] = 1 if profit > 0 else 0
 

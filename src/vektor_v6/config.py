@@ -37,7 +37,7 @@ MAX_SPREAD               = 30    # pip max spread
 
 # ── ML Gatekeeper ─────────────────────────────────────────────────────
 ML_ENABLED  = True
-ML_PROB_MIN = 0.700   # Threshold for 31-Feature Optuna Model (Median ~0.86)
+ML_PROB_MIN = 0.550   # Threshold for 31-Feature Optuna Model (Lebih agresif untuk akun demo)
 
                      # Kelas B (0.50 - 0.59) | Kelas A (0.60 - 0.69) | Kelas A+ (>= 0.70)
 

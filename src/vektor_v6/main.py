@@ -118,7 +118,8 @@ def main():
     # State tracking internal untuk Dynamic Threshold
     global_last_signal_direction = None
     global_last_loss_direction = None
-    global_last_loss_pips = 0.0
+    init_tracker = read_tracker()
+    global_last_loss_pips = float(init_tracker.get("loss_pips", 0.0)) if init_tracker else 0.0
 
     while True:
         try:
@@ -128,7 +129,7 @@ def main():
             data = read_market_data()
             if data is None:
                 if tick % 15 == 0:
-                    log.info(f"  [beat] ({tick}) waiting for market_data.json")
+                    log.debug(f"  [beat] ({tick}) waiting for market_data.json")
                 time.sleep(2)
                 continue
 
@@ -137,7 +138,7 @@ def main():
             tf = _detect_tf(data)
             if tf is None:
                 if tick % 15 == 0:
-                    log.info(f"  [beat] ({tick}) no timeframe with bars")
+                    log.debug(f"  [beat] ({tick}) no timeframe with bars")
                 time.sleep(2)
                 continue
 
@@ -176,7 +177,7 @@ def main():
             if not new_bar:
                 if now - last_beat > 60:
                     last_beat = now
-                    log.info(f"  [beat] ({tick}) scanning intra-bar {tf} (current: {bar_key})")
+                    log.debug(f"  [beat] ({tick}) scanning intra-bar {tf} (current: {bar_key})")
             
             # Anti-Spam: 1 trade per bar
             if bar_key == last_trade_bar_key:
@@ -225,7 +226,6 @@ def main():
 
             # -- Direction & Regime Switch -------------------------------------
             is_sideways_mode = False
-            force_sideways = (cons_loss >= 3)
             
             # H1 Macro Trend
             current_price = bars_main["close"].iloc[-1] if not bars_main.empty else 0.0
@@ -237,24 +237,22 @@ def main():
             if bull_exp or bear_exp:
                 side = "BUY" if bull_exp else "SELL"
                 is_aligned = (side == h1_trend) or (h1_trend == "BOTH")
-                dynamic_ml_min = 0.950 if side == global_last_loss_direction else (0.700 if is_aligned else 0.850)
+                dynamic_ml_min = 0.550 if is_aligned else 0.650
                 allow, prob = ml.check(bars_main, threshold=dynamic_ml_min)
                 market_regime = f"BREAKOUT (Giant Candle)"
-            elif force_sideways or current_adx <= 20:
+            elif current_adx <= 20:
                 side = get_sideways_direction(bars_main)
                 if side is None:
                     if bar_key != last_log_state_bar_key:
-                        mode_str = "AUTO-SWITCH" if force_sideways else "SIDEWAYS"
-                        log.info(f"  [{bar_key}] {mode_str} (ADX={current_adx:.1f}) -> No edge signal")
+                        log.info(f"  [{bar_key}] 🟡 HOLD | Regime: SIDEWAYS | Volatility: LOW (ADX={current_adx:.1f})")
                         last_log_state_bar_key = bar_key
                     time.sleep(2)
                     continue
                     
                 is_aligned = (side == h1_trend) or (h1_trend == "BOTH")
-                dynamic_ml_min = 0.950 if side == global_last_loss_direction else (0.700 if is_aligned else 0.850)
+                dynamic_ml_min = 0.550 if is_aligned else 0.650
                 allow, prob = ml.check_sideways(bars_main, threshold=dynamic_ml_min)
-                mode_str = "AUTO-SWITCH" if force_sideways else "SIDEWAYS"
-                market_regime = f"{mode_str} (ADX={current_adx:.1f})"
+                market_regime = f"SIDEWAYS (ADX={current_adx:.1f})"
                 is_sideways_mode = True
             else:
                 side = get_direction(bars_main)
@@ -266,7 +264,7 @@ def main():
                     continue
                     
                 is_aligned = (side == h1_trend) or (h1_trend == "BOTH")
-                dynamic_ml_min = 0.950 if side == global_last_loss_direction else (0.700 if is_aligned else 0.850)
+                dynamic_ml_min = 0.550 if is_aligned else 0.650
                 allow, prob = ml.check(bars_main, threshold=dynamic_ml_min)
                 market_regime = f"TREND (ADX={current_adx:.1f})"
 
@@ -276,8 +274,8 @@ def main():
 
             if not allow:
                 if bar_key != last_log_ml_bar_key:
-                    log.info(f"  [{bar_key}] {side} | regime={market_regime} | prob={prob:.3f}")
-                    log.info(f"  [{bar_key}] ML blocked: prob={prob:.3f} -> skip")
+                    log.info(f"  [{bar_key}] 🔎 ANALYZING {side} | Regime: {market_regime} | Win Prob: {prob*100:.1f}%")
+                    log.info(f"  [{bar_key}] 🛡️ BLOCKED: Win Prob {prob*100:.1f}% < {dynamic_ml_min*100}% threshold.")
                     last_log_ml_bar_key = bar_key
                 time.sleep(2)
                 continue
@@ -312,11 +310,29 @@ def main():
             atr = calculate_m5_atr(bars_main, period=14)
             atr_pips = int(atr * 10)
             
-            # Asymmetric ATR Stop Loss (Inverted Dynamic SL)
-            # Jika volatilitas makin tinggi, SL makin KETAT (min 25 pips). Jika sepi, SL agak lebar (max 50 pips).
-            dynamic_sl_pips = max(25, min(50, int(50 - (atr_pips - 20) * 0.8)))
+            # --- Perbaikan Kritis: ATR-Proportional SL ---
+            # Jika kita memperketat SL saat volatilitas tinggi (Inverse SL), trade langsung tersentuh Stop Loss
+            # oleh noise candle atau spread broker (spread XAUUSD bisa 20-30 pips).
+            # Solusi Sehat: SL harus melebar sesuai nafas candle (1.5x ATR), tapi Maksimal 80 pips.
+            dynamic_sl_pips = max(40, min(80, int(atr_pips * 1.5)))
             
+            # Perlindungan Volatilitas Ekstrim: Jika ATR > 90 pips (Badai), lewati trade!
+            if atr_pips > 90:
+                if bar_key != last_log_ml_bar_key:
+                    log.warning(f"  [{bar_key}] BADAI VOLATILITAS (ATR={atr_pips} pips). Trade diblokir untuk melindungi SL!")
+                    last_log_ml_bar_key = bar_key
+                time.sleep(2)
+                continue
+                
             if is_sideways_mode:
+                # [Proteksi Rasio] Di mode sideways, jika SL melebihi 55 pips, pantulan terlalu liar & RR hancur.
+                if dynamic_sl_pips > 55:
+                    if bar_key != last_log_ml_bar_key:
+                        log.warning(f"  [{bar_key}] SIDEWAYS BLOCKED: Risiko SL terlalu besar ({dynamic_sl_pips} pips) untuk target pendek.")
+                        last_log_ml_bar_key = bar_key
+                    time.sleep(2)
+                    continue
+
                 if prob >= 0.900:
                     tier_name = "Sideways A+"
                     tier_desc = "[Mode Sideways] Ultimate Bounce"
@@ -338,24 +354,24 @@ def main():
                     tier_name = "Kelas A+"
                     tier_desc = "[Kelas A+] Super Volatility"
                     sl_pips_final = dynamic_sl_pips
-                    tp_pips_final = 90
-                    be_pips_final = 35
+                    tp_pips_final = int(dynamic_sl_pips * 2.0)  # TP = 2.0x SL
+                    be_pips_final = int(dynamic_sl_pips * 0.5)
                     trail_pips_final = 15
                     tier_multiplier = 1.5
                 elif prob >= 0.800:
                     tier_name = "Kelas A"
                     tier_desc = "[Kelas A] Solid Trend"
                     sl_pips_final = dynamic_sl_pips
-                    tp_pips_final = 70
-                    be_pips_final = 30
+                    tp_pips_final = int(dynamic_sl_pips * 1.5)  # TP = 1.5x SL
+                    be_pips_final = int(dynamic_sl_pips * 0.5)
                     trail_pips_final = 15
                     tier_multiplier = 1.0
                 else:
                     tier_name = "Kelas B"
                     tier_desc = "[Kelas B] Moderat"
                     sl_pips_final = dynamic_sl_pips
-                    tp_pips_final = 50
-                    be_pips_final = 25
+                    tp_pips_final = int(dynamic_sl_pips * 1.0)  # TP = 1.0x SL
+                    be_pips_final = int(dynamic_sl_pips * 0.5)
                     trail_pips_final = 10
                     tier_multiplier = 0.5
 

@@ -120,24 +120,46 @@ mt4/*.txt
 !requirements.txt
 !run_bot_v6.py
 
-# Izinkan folder inti
-!src/
-!scripts/
-!mt4/
+# =======================
+# VEKTOR V6 CORE FILES
+# =======================
 
-# Di dalam src/, blokir scalpdaily usang, lalu izinkan file intinya
+# Izinkan folder src
+!src/
+src/*
+
+# Dependensi Features Reduced
+!src/scalpdaily/
 src/scalpdaily/*
 !src/scalpdaily/features_reduced.py
-!src/scalpdaily/data/
-!src/scalpdaily/bridge.py
 !src/scalpdaily/volatility.py
 
-# Di dalam scripts/, blokir semua, lalu izinkan file intinya
-scripts/*
-!scripts/train_optuna.py
-!scripts/train_sideways.py
+# Inti Logika AI & Trading V6
+!src/vektor_v6/
+src/vektor_v6/*
+!src/vektor_v6/__init__.py
+!src/vektor_v6/bridge.py
+!src/vektor_v6/config.py
+!src/vektor_v6/direction.py
+!src/vektor_v6/main.py
+!src/vektor_v6/quality.py
 
-# Di dalam mt4/, blokir semua, lalu izinkan file intinya
+# Konfigurasi Model
+!src/vektor_v6/models/
+src/vektor_v6/models/*
+!src/vektor_v6/models/metadata_v6.json
+!src/vektor_v6/models/metadata_v8_sideways.json
+
+# Izinkan folder scripts
+!scripts/
+scripts/*
+!scripts/train_v6.py
+!scripts/verify_v6.py
+!scripts/train_sideways.py
+!scripts/train_optuna.py
+
+# Izinkan folder mt4 dan EA v6
+!mt4/
 mt4/*
 !mt4/ScalpDaily_ML_EA_v6.mq4
 !mt4/ScalpDaily_DataCollector.mqh

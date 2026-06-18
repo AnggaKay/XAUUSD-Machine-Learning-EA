@@ -78,11 +78,8 @@ class MLQuality:
         X = pd.DataFrame([feat])
         X = X[ALL_FEATURE_COLUMNS].fillna(0).replace([np.inf, -np.inf], 0)
         
-        # Hotfix: Ensure 28 features are sent to V8 model
-        if hasattr(self.sideways_model, 'n_features_in_') and self.sideways_model.n_features_in_ == 28:
-            X_v8 = X.iloc[:, :28]
-        else:
-            X_v8 = X
+        # Tidak ada lagi hotfix pemotongan 28 fitur. Biarkan 31 fitur mengalir penuh.
+        X_v8 = X
             
         try:
             probs = self.sideways_model.predict_proba(X_v8.values)

@@ -76,14 +76,21 @@ def _momentum_expansion(df: pd.DataFrame) -> tuple:
         return False, False
     c = df['close']
     o = df['open']
+    h = df['high']
+    l = df['low']
     body = np.abs(c - o)
     
     # BRUTAL HONESTY LOGIC: 1 Lilin Raksasa yang besarnya 2x lipat dari rata-rata 5 lilin sebelumnya
     avg_body = body.iloc[-6:-1].mean()
     is_giant_candle = body.iloc[-1] > (avg_body * 2.0)
     
-    bull_exp = is_giant_candle and (c.iloc[-1] > o.iloc[-1])
-    bear_exp = is_giant_candle and (c.iloc[-1] < o.iloc[-1])
+    # ANTI-FAKEOUT (Rejection Filter):
+    # Jika ekor penolakan (wick) terlalu panjang (> 50% dari body), itu adalah ciri khas harga memantul (Exhaustion).
+    upper_wick = h.iloc[-1] - np.maximum(c.iloc[-1], o.iloc[-1])
+    lower_wick = np.minimum(c.iloc[-1], o.iloc[-1]) - l.iloc[-1]
+    
+    bull_exp = is_giant_candle and (c.iloc[-1] > o.iloc[-1]) and (upper_wick < body.iloc[-1] * 0.5)
+    bear_exp = is_giant_candle and (c.iloc[-1] < o.iloc[-1]) and (lower_wick < body.iloc[-1] * 0.5)
     return bull_exp, bear_exp
 
 def calculate_confluence_score(df: pd.DataFrame) -> dict:
@@ -91,41 +98,62 @@ def calculate_confluence_score(df: pd.DataFrame) -> dict:
     return {"bull": 0.0, "bear": 0.0}
 
 def get_direction(bars_m5) -> str:
-    """Returns BUY or SELL based on Early Entry Keltner Breakout."""
+    """Returns BUY or SELL based on Hyper-Active Trend Engine (Multi-Condition)."""
     if bars_m5 is None or len(bars_m5) < 60:
         return None
         
     c = bars_m5['close']
-    v = bars_m5['volume']
+    o = bars_m5['open']
     
     current_price = c.iloc[-1]
     
-    # 1. Keltner Channels
-    ema_k, upper_k, lower_k = _keltner_channels(bars_m5, 20, 2.0)
+    # 1. Keltner Channels & EMAs
+    ema20, upper_k, lower_k = _keltner_channels(bars_m5, 20, 2.0)
+    ema9 = _ema(c, 9)
     
     # 2. Momentum Expansion
     bull_exp, bear_exp = _momentum_expansion(bars_m5)
     
-    # 3. Volume Burst
-    vol_sma20 = _sma(v, 20).iloc[-1]
-    vol_burst = v.iloc[-1] > vol_sma20 * 1.5
-    
-    # 4. ADX Filter
+    # 3. ADX Filter & DMI
     adx_line, pdi, mdi = _adx(bars_m5, 14)
     current_adx = adx_line.iloc[-1]
     
-    # 5. EMA baseline direction (macro filter to prevent fighting strong HTF)
-    ema9 = _ema(c, 9).iloc[-1]
-    ema21 = _ema(c, 21).iloc[-1]
-    
-    # === FULL AI-DRIVEN ENGINE ===
+    # === HYPER-ACTIVE TREND ENGINE ===
     if current_adx > 20:
-        # Arah ditentukan murni dari Price Action vs Baseline (EMA 20)
-        # Indikator DMI (pdi/mdi) dihapus karena terlalu lagging dan membuat bot kehilangan breakout awal.
-        if current_price >= ema_k.iloc[-1]:
+        up_trend = pdi.iloc[-1] > mdi.iloc[-1]
+        down_trend = mdi.iloc[-1] > pdi.iloc[-1]
+        
+        # --- BUY CONDITIONS ---
+        # 1. Breakout Velocity
+        if current_price > upper_k.iloc[-1] or bull_exp:
             return "BUY"
-        elif current_price < ema_k.iloc[-1]:
+            
+        # 2. Trend Continuation & Golden Reversion
+        if current_adx > 25 and up_trend:
+            # Pushing up from EMA 20 (Reversion to Mean)
+            if current_price >= ema20.iloc[-1] and c.iloc[-1] > o.iloc[-1]:
+                # Engulfing / Reversal dari koreksi merah
+                if c.iloc[-2] < o.iloc[-2]: 
+                    return "BUY"
+                # Riding the fast momentum (Close di atas EMA 9)
+                if current_price > ema9.iloc[-1]: 
+                    return "BUY"
+                    
+        # --- SELL CONDITIONS ---
+        # 1. Breakout Velocity
+        if current_price < lower_k.iloc[-1] or bear_exp:
             return "SELL"
+            
+        # 2. Trend Continuation & Golden Reversion
+        if current_adx > 25 and down_trend:
+            # Pushing down from EMA 20
+            if current_price <= ema20.iloc[-1] and c.iloc[-1] < o.iloc[-1]:
+                # Engulfing / Reversal dari koreksi hijau
+                if c.iloc[-2] > o.iloc[-2]: 
+                    return "SELL"
+                # Riding the fast momentum
+                if current_price < ema9.iloc[-1]:
+                    return "SELL"
                   
     return None
 
@@ -151,10 +179,12 @@ def get_sideways_direction(bars_m5: pd.DataFrame) -> str:
         return None
         
     c = bars_m5['close']
+    o = bars_m5['open']
     h = bars_m5['high']
     l = bars_m5['low']
     
     current_price = c.iloc[-1]
+    current_open = o.iloc[-1]
     current_high = h.iloc[-1]
     current_low = l.iloc[-1]
     
