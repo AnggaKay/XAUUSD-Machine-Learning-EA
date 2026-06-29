@@ -123,7 +123,7 @@ public:
 
       double lot = NormalizeDouble(MathMax(minLot, MathMin(m_lotSize, maxLot)), 2);
       if(lotStep > 0) lot = MathRound(lot / lotStep) * lotStep;
-      int slippage = 30;
+      int slippage = 100;
 
       if(freezeLevel > 0)
       {
@@ -153,7 +153,7 @@ public:
          {
             int err = GetLastError();
             finalErr = err;
-            if(err == 130) { slPrice = 0; tpPrice = 0; }
+            if(err == 130) { WriteDebugLog("FAIL: Invalid stops (130). Aborting to prevent naked trade."); break; }
             else if(err == 129 || err == 138) { RefreshRates(); bid = MarketInfo(m_symbol, MODE_BID); ask = MarketInfo(m_symbol, MODE_ASK); price = (orderType == OP_BUY) ? ask : bid; }
             else if(err == 145) Sleep(1000);
             else break;
@@ -192,7 +192,7 @@ public:
             // Stage 2: Fast breakeven
             if(profitPips >= m_breakevenTrigger && currentSL < openPrice)
             {
-               double newSL = NormalizeDouble(openPrice + 4 * point * 10, digits);
+               double newSL = NormalizeDouble(openPrice + 1.5 * point * 10, digits);
                if(OrderModify(ticket, openPrice, newSL, currentTP, 0, clrNONE))
                {
                   Print("BREAKEVEN BUY #", ticket, " pips=", DoubleToString(profitPips, 1));
@@ -225,7 +225,7 @@ public:
  
             if(profitPips >= m_breakevenTrigger && (currentSL > openPrice || currentSL == 0))
             {
-               double newSL = NormalizeDouble(openPrice - 4 * point * 10, digits);
+               double newSL = NormalizeDouble(openPrice - 1.5 * point * 10, digits);
                if(OrderModify(ticket, openPrice, newSL, currentTP, 0, clrNONE))
                {
                   Print("BREAKEVEN SELL #", ticket, " pips=", DoubleToString(profitPips, 1));

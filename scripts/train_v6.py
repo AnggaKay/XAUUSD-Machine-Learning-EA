@@ -82,8 +82,8 @@ def simulate_v6_trade(c, h, l, i, n, direction, atr_val=3.0):
     """
     entry = c[i]
     atr_pips = max(10, int(atr_val * 10))
-    sl_pips = max(40, min(80, int(atr_pips * 1.5)))
-    tp_pips = max(50, min(90, int(atr_pips * 2.0)))
+    sl_pips = max(30, min(80, int(atr_pips * 1.5)))
+    tp_pips = max(30, min(80, int(atr_pips * 1.5)))
     be_pips = 20
     
     sl_dist = sl_pips * PIP_PRICE
@@ -147,8 +147,18 @@ def compute_labels(df):
     is_giant_s = body_s > (avg_body_s * 2.0)
     upper_wick_s = df['high'] - np.maximum(df['close'], df['open'])
     lower_wick_s = np.minimum(df['close'], df['open']) - df['low']
-    bull_exp_s = is_giant_s & (df['close'] > df['open']) & (upper_wick_s < body_s * 0.5)
-    bear_exp_s = is_giant_s & (df['close'] < df['open']) & (lower_wick_s < body_s * 0.5)
+    bull_exp_s = is_giant_s & (df["close"] > df["open"]) & (upper_wick_s < body_s * 0.5)
+    bear_exp_s = is_giant_s & (df["close"] < df["open"]) & (lower_wick_s < body_s * 0.5)
+
+    # ── Institutional Macro Eyes (V9) ───────────────────────────────────
+    ema240_s = _ema(df["close"], 240)
+    resist_100_s = df["high"].rolling(100, min_periods=1).max().shift(1)
+    supp_100_s = df["low"].rolling(100, min_periods=1).min().shift(1)
+    
+    atr5_s_tmp = df["high"].rolling(5).max() - df["low"].rolling(5).min() # proxy for atr for below
+    macro_trend_s = ((df["close"] - ema240_s) / (atr5_s_tmp + 1e-9)).fillna(0).clip(-10.0, 10.0)
+    dist_resist_s = ((resist_100_s - df["close"]) / (atr5_s_tmp + 1e-9)).fillna(0).clip(0, 20.0)
+    dist_supp_s = ((df["close"] - supp_100_s) / (atr5_s_tmp + 1e-9)).fillna(0).clip(0, 20.0)
 
     ema20_arr = ema20_s.values
     upper_k_arr = upper_k_s.values
@@ -210,8 +220,6 @@ def compute_labels(df):
 
     return spike_scores, labels, profits, atr5
 
-    return spike_scores, labels, profits, atr5
-
 
 def main():
     log.info("=" * 60)
@@ -252,9 +260,9 @@ def main():
         log.error(f"Only {len(df)} rows")
         return
 
-    log.info("\n[2/5] Building 12-feature matrix...")
+    log.info("\n[2/5] Building feature matrix...")
     matrix = build_feature_matrix(df)
-    log.info(f"  Features: {matrix.shape}")
+    log.info(f"  Features size: {matrix.shape}")
 
     n = len(df)
     feat_start = n - len(matrix)
@@ -290,23 +298,29 @@ def main():
     X_tr, X_va = X_d[:split], X_d[split:]
     y_tr, y_va = y[:split], y[split:]
 
-    n_tr_prof = int(y_tr.sum())
+    n_tr_prof = np.sum(y_tr == 1)
     n_tr_unprof = len(y_tr) - n_tr_prof
-    sample_weight = np.where(y_tr == 1, 1.0, n_tr_prof / max(n_tr_unprof, 1))
+    spw = n_tr_unprof / max(n_tr_prof, 1)
+    log.info(f"  scale_pos_weight: {spw:.3f} (Neg: {n_tr_unprof}, Pos: {n_tr_prof})")
 
     import xgboost as xgb
     model = xgb.XGBClassifier(
-        n_estimators=600, max_depth=7, learning_rate=0.05,
-        subsample=0.85, colsample_bytree=0.85,
+        n_estimators=600,
+        max_depth=5,
+        learning_rate=0.01,
+        subsample=0.7,
+        colsample_bytree=0.7,
         min_child_weight=3,
-        scale_pos_weight=1.0,
-        objective="binary:logistic", random_state=42, verbosity=0,
+        scale_pos_weight=spw,
+        objective="binary:logistic",
+        random_state=42,
+        verbosity=0,
         eval_metric="logloss",
         early_stopping_rounds=30,
     )
-    model.fit(X_tr, y_tr, eval_set=[(X_va, y_va)], verbose=False,
-              sample_weight=sample_weight)
-
+    model.fit(
+        X_tr, y_tr, eval_set=[(X_va, y_va)], verbose=False
+    )
     from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score, confusion_matrix
     y_pred = model.predict(X_va)
     acc = accuracy_score(y_va, y_pred)

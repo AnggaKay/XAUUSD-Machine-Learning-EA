@@ -43,7 +43,12 @@ FEATURE_COLS = [
     # Early Entry Trend Features (V7.1)
     "keltner_dist_upper",   # Jarak ke Keltner Upper Band
     "keltner_dist_lower",   # Jarak ke Keltner Lower Band
-    "momentum_exp"          # Momentum Expansion 3 Lilin (+1, 0, -1)
+    "momentum_exp",         # Momentum Expansion 3 Lilin (+1, 0, -1)
+    
+    # Institutional Macro Eyes (V9)
+    "macro_trend",          # Synthetic H1 Trend (Distance to EMA 240)
+    "dist_resist",          # Distance to Liquidity Resistance (Rolling 100 Max)
+    "dist_supp"             # Distance to Liquidity Support (Rolling 100 Min)
 ]
 
 ALL_FEATURE_COLUMNS = [f"M15_{c}" for c in FEATURE_COLS]
@@ -299,9 +304,22 @@ def build_feature_matrix(df: pd.DataFrame) -> pd.DataFrame:
     bull_exp = exp & (c > o) & (c.shift(1) > o.shift(1))
     bear_exp = exp & (c < o) & (c.shift(1) < o.shift(1))
     d["M15_momentum_exp"] = bull_exp.astype(float) - bear_exp.astype(float)
+    
+    # ── Institutional Macro Eyes (V9) ───────────────────────────────────
+    
+    # 27. Macro Trend (Synthetic H1 Trend via M5 EMA 240)
+    ema240 = _ema(c, 240)
+    d["M15_macro_trend"] = ((c - ema240) / (atr5 + 1e-9)).fillna(0).clip(-10.0, 10.0)
+    
+    # 28. Liquidity Proximity (Swing High/Low 100 bars)
+    resist_100 = h.rolling(100, min_periods=1).max().shift(1)
+    supp_100 = lo.rolling(100, min_periods=1).min().shift(1)
+    
+    d["M15_dist_resist"] = ((resist_100 - c) / (atr5 + 1e-9)).fillna(0).clip(0, 20.0)
+    d["M15_dist_supp"] = ((c - supp_100) / (atr5 + 1e-9)).fillna(0).clip(0, 20.0)
 
     available = [col for col in ALL_FEATURE_COLUMNS if col in d.columns]
-    return d[available].fillna(0).replace([np.inf, -np.inf], 0)
+    return d[available]
 
 
 def extract_features(df: pd.DataFrame) -> dict:

@@ -1,5 +1,5 @@
 {
-  "trained_at": "2026-06-17T14:25:28.609379",
+  "trained_at": "2026-06-24T17:49:59.956248",
   "source": "train_optuna.py (Bayesian Optimized 20-Feature)",
   "strategy_params": {
     "SL_PIPS": 15,
@@ -7,79 +7,79 @@
     "TRAIL_STEP": 0,
     "SPIKE_MIN": 12
   },
-  "optuna_best_score": 0.7193,
+  "optuna_best_score": 0.7867,
   "best_hyperparameters": {
-    "n_estimators": 600,
+    "n_estimators": 398,
     "max_depth": 6,
-    "learning_rate": 0.08938883301269054,
-    "subsample": 0.6501565380457741,
-    "colsample_bytree": 0.7599002267046252,
-    "min_child_weight": 8,
-    "gamma": 1.861217458090879,
-    "scale_pos_weight": 1.1621394546793336,
+    "learning_rate": 0.11710585081064201,
+    "subsample": 0.6841239631240353,
+    "colsample_bytree": 0.7948918935505292,
+    "min_child_weight": 6,
+    "gamma": 0.3116263443025016,
+    "scale_pos_weight": 0.9659448266873568,
     "objective": "binary:logistic",
     "random_state": 42,
     "eval_metric": "logloss",
     "n_jobs": -1
   },
-  "hst_bars": 11348,
-  "samples": 213,
-  "n_profitable": 145,
-  "profitable_pct": 68.1,
+  "hst_bars": 11472,
+  "samples": 202,
+  "n_profitable": 138,
+  "profitable_pct": 68.3,
   "classes": [
     "LOSS",
     "PROFIT"
   ],
-  "val_accuracy": 0.6047,
-  "val_precision": 0.6957,
-  "val_recall": 0.6154,
-  "val_f1": 0.6531,
+  "val_accuracy": 0.6341,
+  "val_precision": 0.76,
+  "val_recall": 0.6786,
+  "val_f1": 0.717,
   "confusion_matrix": [
     [
-      10,
-      7
+      7,
+      6
     ],
     [
-      10,
-      16
+      9,
+      19
     ]
   ],
-  "prob_separation": 0.0591,
-  "prob_min": 0.0224,
-  "prob_max": 0.9947,
-  "prob_median": 0.7377,
+  "prob_separation": 0.0667,
+  "prob_min": 0.0222,
+  "prob_max": 0.998,
+  "prob_median": 0.7931,
   "top_features": [
     {
-      "feature": "M15_keltner_dist_lower",
-      "importance": 0.0612
-    },
-    {
-      "feature": "M15_confluence_score",
-      "importance": 0.0572
-    },
-    {
-      "feature": "M15_rsi_diff",
-      "importance": 0.0503
-    },
-    {
-      "feature": "M15_stoch_d",
-      "importance": 0.0478
-    },
-    {
       "feature": "M15_body_atr_ratio",
-      "importance": 0.0396
-    },
-    {
-      "feature": "M15_spread_vol_ratio",
-      "importance": 0.0372
+      "importance": 0.059
     },
     {
       "feature": "M15_rsi_7",
-      "importance": 0.0361
+      "importance": 0.0563
+    },
+    {
+      "feature": "M15_bb_pos",
+      "importance": 0.0452
+    },
+    {
+      "feature": "M15_rsi_diff",
+      "importance": 0.0415
     },
     {
       "feature": "M15_bb_width",
-      "importance": 0.035
+      "importance": 0.0408
+    },
+    {
+      "feature": "M15_session_us",
+      "importance": 0.0398
+    },
+    {
+      "feature": "M15_atr_5",
+      "importance": 0.0388
+    },
+    {
+      "feature": "M15_keltner_dist_lower",
+      "importance": 0.0373
     }
   ]
 }

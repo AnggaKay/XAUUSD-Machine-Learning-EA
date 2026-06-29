@@ -65,64 +65,61 @@ void TrackClosedTrades()
 {
    for(int i = g_ticketCount - 1; i >= 0; i--)
    {
-      bool found = false;
-      for(int j = OrdersTotal() - 1; j >= 0; j--)
+      if(!OrderSelect(g_tickets[i], SELECT_BY_TICKET))
       {
-         if(OrderSelect(j, SELECT_BY_POS, MODE_TRADES))
+         for(int k = i; k < g_ticketCount - 1; k++)
          {
-            if((int)OrderTicket() == g_tickets[i]) { found = true; break; }
+            g_tickets[k] = g_tickets[k + 1];
+            g_ticketSides[k] = g_ticketSides[k + 1];
+            g_ticketPrices[k] = g_ticketPrices[k + 1];
+            g_ticketSL[k] = g_ticketSL[k + 1];
+            g_ticketTP[k] = g_ticketTP[k + 1];
          }
+         g_ticketCount--;
+         continue;
       }
-      if(found) continue;
 
-      for(int h = OrdersHistoryTotal() - 1; h >= 0; h--)
+      if(OrderCloseTime() == 0) continue; // Masih terbuka
+
+      double closePrice = OrderClosePrice();
+      double point = MarketInfo(OrderSymbol(), MODE_POINT);
+      double pips = 0.0;
+      if(g_ticketSides[i] == "BUY")
+         pips = (closePrice - g_ticketPrices[i]) / (point * 10);
+      else
+         pips = (g_ticketPrices[i] - closePrice) / (point * 10);
+
+      string reason = "OTHER";
+      if(closePrice == OrderTakeProfit() && OrderTakeProfit() > 0) reason = "TP";
+      else if(closePrice == OrderStopLoss() && OrderStopLoss() > 0) reason = "SL";
+      else if(MathAbs(pips) < 0.5) reason = "BE";
+
+      WriteDebugLog("CLOSE: ticket=" + IntegerToString(g_tickets[i]) +
+         " side=" + g_ticketSides[i] +
+         " entry=" + DoubleToString(g_ticketPrices[i], 5) +
+         " close=" + DoubleToString(closePrice, 5) +
+         " pips=" + DoubleToString(pips, 1) +
+         " reason=" + reason);
+
+      double tradeProfit = OrderProfit() + OrderCommission() + OrderSwap();
+      g_dailyProfitUSD += tradeProfit;
+
+      // Sync EA-side tracker: update loss_pips from this close
+      if(pips <= 0)
       {
-         if(OrderSelect(h, SELECT_BY_POS, MODE_HISTORY))
-         {
-            if((int)OrderTicket() != g_tickets[i]) continue;
-            double closePrice = OrderClosePrice();
-            double point = MarketInfo(OrderSymbol(), MODE_POINT);
-            double pips = 0.0;
-            if(g_ticketSides[i] == "BUY")
-               pips = (closePrice - g_ticketPrices[i]) / (point * 10);
-            else
-               pips = (g_ticketPrices[i] - closePrice) / (point * 10);
-
-            string reason = "OTHER";
-            if(closePrice == OrderTakeProfit() && OrderTakeProfit() > 0) reason = "TP";
-            else if(closePrice == OrderStopLoss() && OrderStopLoss() > 0) reason = "SL";
-            else if(MathAbs(pips) < 0.5) reason = "BE";
-
-            WriteDebugLog("CLOSE: ticket=" + IntegerToString(g_tickets[i]) +
-               " side=" + g_ticketSides[i] +
-               " entry=" + DoubleToString(g_ticketPrices[i], 5) +
-               " close=" + DoubleToString(closePrice, 5) +
-               " pips=" + DoubleToString(pips, 1) +
-               " reason=" + reason);
-
-            double tradeProfit = OrderProfit() + OrderCommission() + OrderSwap();
-            g_dailyProfitUSD += tradeProfit;
-
-            // Sync EA-side tracker: update loss_pips from this close
-            if(pips <= 0)
-            {
-               g_dailyLossPips += MathAbs(pips);
-               g_consecutiveLosses++;
-            }
-            else
-            {
-               g_consecutiveLosses = 0;
-            }
-            if(g_consecutiveLosses >= MaxConsecutiveLosses)
-            {
-               g_circuitBreakerUntil = TimeCurrent() + CircuitBreakerPauseMinutes * 60;
-               g_consecutiveLosses = 0;
-            }
-            UpdateDailyTrackerFile();
-
-            break;
-         }
+         g_dailyLossPips += MathAbs(pips);
+         g_consecutiveLosses++;
       }
+      else
+      {
+         g_consecutiveLosses = 0;
+      }
+      if(g_consecutiveLosses >= MaxConsecutiveLosses)
+      {
+         g_circuitBreakerUntil = TimeCurrent() + CircuitBreakerPauseMinutes * 60;
+         g_consecutiveLosses = 0;
+      }
+      UpdateDailyTrackerFile();
 
       for(int k = i; k < g_ticketCount - 1; k++)
       {
@@ -249,30 +246,7 @@ void UpdateDailyTrackerFile()
 
 void ApplyTimeStop()
 {
-   for(int i = OrdersTotal() - 1; i >= 0; i--)
-   {
-      if(OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
-      {
-         if(OrderSymbol() == Symbol() && (OrderComment() == "ScalpDaily ML" || OrderComment() == "ScalpDaily ML(t)"))
-         {
-            datetime openTime = OrderOpenTime();
-            if(TimeCurrent() - openTime >= 30 * 60) // 30 minutes
-            {
-               double closePrice = (OrderType() == OP_BUY) ? Bid : Ask;
-               bool closed = OrderClose(OrderTicket(), OrderLots(), closePrice, 30, clrOrange);
-               if(closed)
-               {
-                  WriteDebugLog("TIMESTOP: ticket=" + IntegerToString(OrderTicket()) + " closed after 30 mins");
-                  Print("VEKTOR v6 TIMESTOP: closed ticket #", OrderTicket());
-               }
-               else
-               {
-                  WriteDebugLog("TIMESTOP_FAILED: ticket=" + IntegerToString(OrderTicket()) + " err=" + IntegerToString(GetLastError()));
-               }
-            }
-         }
-      }
-   }
+   // Dinonaktifkan: Python ML sekarang sepenuhnya mengontrol hold dan exit
 }
 
 void CheckActiveOrderRequests()
@@ -283,12 +257,12 @@ void CheckActiveOrderRequests()
    double lot = 0.0;
    double newSL = 0.0;
    double newTP = 0.0;
-   
+
    if(g_bridge.ReadOrderRequest(action, reqSymbol, side, lot, newSL, newTP))
    {
       WriteDebugLog("ORDER_REQ: action=" + action + " sym=" + reqSymbol + " sl=" + DoubleToString(newSL, 5) + " tp=" + DoubleToString(newTP, 5));
       if(reqSymbol != Symbol() && reqSymbol != "") return;
-      
+
       for(int i = OrdersTotal() - 1; i >= 0; i--)
       {
          if(OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
@@ -314,13 +288,13 @@ void CheckActiveOrderRequests()
                   double currentTP = OrderTakeProfit();
                   double currentSL = OrderStopLoss();
                   double openPrice = OrderOpenPrice();
-                  
+
                   double targetSL = currentSL;
                   double targetTP = currentTP;
-                  
+
                   if(newSL > 0) targetSL = NormalizeDouble(newSL, Digits);
                   if(newTP > 0) targetTP = NormalizeDouble(newTP, Digits);
-                  
+
                   if(targetSL != currentSL || targetTP != currentTP)
                   {
                      if(OrderModify(ticket, openPrice, targetSL, targetTP, 0, clrNONE))
@@ -455,14 +429,14 @@ void OnTick()
    string posJSON = BuildPositionsJSON();
    g_bridge.WritePositions(posJSON);
 
-   MqlDateTime dt;
-   TimeToStruct(now, dt);
-   if(dt.hour != g_lastExportHour)
-   {
-      if(g_collector.ExportTrainingData())
-         Print("Auto-export training data sukses");
-      g_lastExportHour = dt.hour;
-   }
+   // MqlDateTime dt;
+   // TimeToStruct(now, dt);
+   // if(dt.hour != g_lastExportHour)
+   // {
+   //    if(g_collector.ExportTrainingData())
+   //       Print("Auto-export training data sukses");
+   //    g_lastExportHour = dt.hour;
+   // }
 
    string side = "";
    double confidence = 0.0;
@@ -486,14 +460,14 @@ void OnTick()
            {
               GlobalVariableSet(varName, 0.0);
            }
-           
+
            double lastId = GlobalVariableGet(varName);
            if(lastId == sigId)
            {
               WriteDebugLog("SKIPPED: signal already processed (id=" + DoubleToString(sigId, 1) + ")");
               return;
            }
-           
+
            // Try to atomically set the variable from lastId to sigId
            if(!GlobalVariableSetOnCondition(varName, sigId, lastId))
            {

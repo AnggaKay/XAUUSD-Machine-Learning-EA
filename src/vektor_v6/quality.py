@@ -53,7 +53,12 @@ class MLQuality:
             return (True, 0.5)
         from scalpdaily.features_reduced import ALL_FEATURE_COLUMNS
         X = pd.DataFrame([feat])
-        X = X[ALL_FEATURE_COLUMNS].fillna(0).replace([np.inf, -np.inf], 0)
+        X = X[ALL_FEATURE_COLUMNS].replace([np.inf, -np.inf], np.nan)
+        
+        if X.isna().any().any():
+            import logging
+            logging.getLogger("vektor_v6").warning("ML BLOCKED: Fitur korup/NaN terdeteksi (MT4 glitch/Data belum cukup).")
+            return (False, 0.0)
         
         try:
             probs = self.model.predict_proba(X.values)
@@ -76,10 +81,15 @@ class MLQuality:
             return (True, 0.5)
         from scalpdaily.features_reduced import ALL_FEATURE_COLUMNS
         X = pd.DataFrame([feat])
-        X = X[ALL_FEATURE_COLUMNS].fillna(0).replace([np.inf, -np.inf], 0)
+        X = X[ALL_FEATURE_COLUMNS].replace([np.inf, -np.inf], np.nan)
         
-        # Tidak ada lagi hotfix pemotongan 28 fitur. Biarkan 31 fitur mengalir penuh.
-        X_v8 = X
+        if X.isna().any().any():
+            import logging
+            logging.getLogger("vektor_v6").warning("ML SIDEWAYS BLOCKED: Fitur korup/NaN terdeteksi.")
+            return (False, 0.0)
+        
+        # Model sideways dilatih dengan 31 fitur lama. Kita memotong 3 fitur makro institusional terbaru.
+        X_v8 = X.iloc[:, :31]
             
         try:
             probs = self.sideways_model.predict_proba(X_v8.values)

@@ -118,43 +118,60 @@ def get_direction(bars_m5) -> str:
     adx_line, pdi, mdi = _adx(bars_m5, 14)
     current_adx = adx_line.iloc[-1]
     
+    # === MARKET STRUCTURE (ANTI-FAKEOUT) ===
+    recent_low = bars_m5['low'].iloc[-15:-1].min()
+    recent_high = bars_m5['high'].iloc[-15:-1].max()
+    atr_val = _atr(bars_m5, 14).iloc[-1]
+    
+    # Jika harga memantul > 1.2x ATR dari dasar, ini adalah V-Bottom reversal (JANGAN SELL)
+    is_v_bottom = (current_price - recent_low) > (atr_val * 1.2)
+    # Jika harga longsor > 1.2x ATR dari puncak, ini adalah V-Top reversal (JANGAN BUY)
+    is_v_top = (recent_high - current_price) > (atr_val * 1.2)
+    
     # === HYPER-ACTIVE TREND ENGINE ===
     if current_adx > 20:
         up_trend = pdi.iloc[-1] > mdi.iloc[-1]
         down_trend = mdi.iloc[-1] > pdi.iloc[-1]
         
         # --- BUY CONDITIONS ---
-        # 1. Breakout Velocity
+        buy_signal = False
+        
+        # 1. Breakout Sniper Logic (Rocket / Giant Candle)
         if current_price > upper_k.iloc[-1] or bull_exp:
-            return "BUY"
+            buy_signal = True
             
-        # 2. Trend Continuation & Golden Reversion
-        if current_adx > 25 and up_trend:
-            # Pushing up from EMA 20 (Reversion to Mean)
-            if current_price >= ema20.iloc[-1] and c.iloc[-1] > o.iloc[-1]:
-                # Engulfing / Reversal dari koreksi merah
-                if c.iloc[-2] < o.iloc[-2]: 
-                    return "BUY"
-                # Riding the fast momentum (Close di atas EMA 9)
-                if current_price > ema9.iloc[-1]: 
-                    return "BUY"
+        # 2. Pullback Sniper Logic (Buy at Support/EMA)
+        elif current_adx > 25 and up_trend:
+            # Harus berada di atas EMA20 (Struktur Uptrend)
+            if current_price >= ema20.iloc[-1]:
+                # Syarat mutlak: candle sebelumnya MERAH (koreksi), candle saat ini HIJAU (pantulan)
+                if c.iloc[-2] < o.iloc[-2] and c.iloc[-1] > o.iloc[-1]:
+                    # Proteksi Anti-Fakeout
+                    if not is_v_top:
+                        buy_signal = True
                     
         # --- SELL CONDITIONS ---
-        # 1. Breakout Velocity
+        sell_signal = False
+        
+        # 1. Breakout Sniper Logic (Rocket / Giant Candle)
         if current_price < lower_k.iloc[-1] or bear_exp:
-            return "SELL"
+            sell_signal = True
             
-        # 2. Trend Continuation & Golden Reversion
-        if current_adx > 25 and down_trend:
-            # Pushing down from EMA 20
-            if current_price <= ema20.iloc[-1] and c.iloc[-1] < o.iloc[-1]:
-                # Engulfing / Reversal dari koreksi hijau
-                if c.iloc[-2] > o.iloc[-2]: 
-                    return "SELL"
-                # Riding the fast momentum
-                if current_price < ema9.iloc[-1]:
-                    return "SELL"
-                  
+        # 2. Pullback Sniper Logic (Sell at Resistance/EMA)
+        elif current_adx > 25 and down_trend:
+            # Harus berada di bawah EMA20 (Struktur Downtrend)
+            if current_price <= ema20.iloc[-1]:
+                # Syarat mutlak: candle sebelumnya HIJAU (koreksi naik), candle saat ini MERAH (penolakan)
+                if c.iloc[-2] > o.iloc[-2] and c.iloc[-1] < o.iloc[-1]:
+                    # Proteksi Anti-Fakeout
+                    if not is_v_bottom:
+                        sell_signal = True
+                    
+        if buy_signal:
+            return "BUY"
+        if sell_signal:
+            return "SELL"
+                    
     return None
 
 def check_h1_confluence(bars_h1: pd.DataFrame, current_price: float) -> str:

@@ -1,5 +1,5 @@
 {
-  "trained_at": "2026-06-17T14:22:21.015455",
+  "trained_at": "2026-06-26T09:05:40.372836",
   "source": "train_v6.py (M5 scalper with trailing)",
   "strategy_params": {
     "SL_PIPS": 30,
@@ -8,13 +8,13 @@
     "SPIKE_MIN": 12
   },
   "hst_file": "C:\\Users\\angga\\AppData\\Roaming\\MetaQuotes\\Terminal\\50CA3DFB510CC5A8F28B48D1BF2A5702\\history\\ValburyAsiaFutures-Demo\\XAUUSD5.hst",
-  "hst_range": "2025-12-18 20:55:00+00:00 -> 2026-06-16 20:55:00+00:00",
-  "hst_bars": 33860,
-  "samples": 14282,
-  "n_profitable": 10215,
-  "n_unprofitable": 4067,
-  "profitable_pct": 71.5,
-  "features": 31,
+  "hst_range": "2025-12-26 13:15:00+00:00 -> 2026-06-24 13:15:00+00:00",
+  "hst_bars": 34125,
+  "samples": 14425,
+  "n_profitable": 10303,
+  "n_unprofitable": 4122,
+  "profitable_pct": 71.4,
+  "features": 34,
   "feature_names": [
     "M15_atr_5",
     "M15_vwap_dist",
@@ -46,67 +46,70 @@
     "M15_stoch_d",
     "M15_keltner_dist_upper",
     "M15_keltner_dist_lower",
-    "M15_momentum_exp"
+    "M15_momentum_exp",
+    "M15_macro_trend",
+    "M15_dist_resist",
+    "M15_dist_supp"
   ],
   "classes": [
     "LOSS",
     "PROFIT"
   ],
-  "val_accuracy": 0.6822,
-  "val_precision": 0.7467,
-  "val_recall": 0.8627,
-  "val_f1": 0.8005,
+  "val_accuracy": 0.6652,
+  "val_precision": 0.7437,
+  "val_recall": 0.8307,
+  "val_f1": 0.7848,
   "confusion_matrix": [
     [
-      127,
-      618
+      158,
+      607
     ],
     [
-      290,
-      1822
+      359,
+      1761
     ]
   ],
-  "prob_separation": 0.0098,
-  "prob_min": 0.0208,
-  "prob_max": 0.9713,
-  "prob_median": 0.6734,
-  "prob_p25": 0.4685,
-  "prob_p75": 0.7682,
-  "prob_iqr": 0.2997,
-  "n_train": 11425,
-  "n_val": 2857,
+  "prob_separation": 0.0132,
+  "prob_min": 0.0591,
+  "prob_max": 0.7759,
+  "prob_median": 0.5599,
+  "prob_p25": 0.4885,
+  "prob_p75": 0.6084,
+  "prob_iqr": 0.1199,
+  "n_train": 11540,
+  "n_val": 2885,
   "top_features": [
     {
       "feature": "M15_atr_5",
-      "importance": 0.0633
+      "importance": 0.0907
     },
     {
       "feature": "M15_volatility_14",
-      "importance": 0.035
+      "importance": 0.0447
     },
     {
-      "feature": "M15_keltner_dist_lower",
-      "importance": 0.0349
-    },
-    {
-      "feature": "M15_keltner_dist_upper",
-      "importance": 0.0331
-    },
-    {
-      "feature": "M15_macd_hist",
-      "importance": 0.0323
+      "feature": "M15_bb_width",
+      "importance": 0.0361
     },
     {
       "feature": "M15_spread_vol_ratio",
-      "importance": 0.0323
+      "importance": 0.0316
     },
     {
-      "feature": "M15_range_atr_ratio",
-      "importance": 0.0323
+      "feature": "M15_macd_hist",
+      "importance": 0.0314
     },
     {
-      "feature": "M15_vol_explosion",
-      "importance": 0.0321
+      "feature": "M15_momentum_exp",
+      "importance": 0.029
+    },
+    {
+      "feature": "M15_ema200_dist",
+      "importance": 0.0286
+    },
+    {
+      "feature": "M15_momentum_3",
+      "importance": 0.0286
     }
   ]
 }
