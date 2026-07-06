@@ -9,7 +9,7 @@
 LOT             = 0.01     # Fallback lot size jika DYNAMIC_LOT dinonaktifkan
 TIMEFRAME       = "M5"
 SPIKE_THRESHOLD = 20       # Arsitektur v9.2: naik dari 12 untuk menyaring ledakan volume nyata
-GRIEF_SECONDS   = 30       # jeda 30 detik antar entry (cegah duplikat beruntun)
+GRIEF_SECONDS   = 300      # jeda 5 menit antar entry (cegah averaging beruntun saat sideways)
 MAX_POSITIONS   = 3        # Maksimal 3 posisi terbuka bersamaan (Low Drawdown)
 
 # ── Dynamic Risk Management (ARSTITEKTUR BARU) ────────────────────
@@ -35,9 +35,10 @@ PAUSE_MINUTES            = 30    # pause 30 menit
 MAX_SPREAD               = 30    # pip max spread
 # ─────────────────────────────────────────────────────────────────
 
-# ── ML Gatekeeper ─────────────────────────────────────────────────────
-ML_ENABLED  = True
-ML_PROB_MIN = 0.550   # Threshold for 31-Feature Optuna Model (Lebih agresif untuk akun demo)
+# ── ML Gatekeeper ───────────────
+# Jika True, bot menggunakan model XGBoost. Jika probabilitas prediksinya < ML_PROB_MIN, trade diblokir.
+ML_ENABLED = True
+ML_PROB_MIN = 0.650
 
                      # Kelas B (0.50 - 0.59) | Kelas A (0.60 - 0.69) | Kelas A+ (>= 0.70)
 

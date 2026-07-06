@@ -237,7 +237,7 @@ def main():
             if bull_exp or bear_exp:
                 side = "BUY" if bull_exp else "SELL"
                 is_aligned = (side == h1_trend) or (h1_trend == "BOTH")
-                dynamic_ml_min = 0.550 if is_aligned else 0.650
+                dynamic_ml_min = ML_PROB_MIN if is_aligned else ML_PROB_MIN + 0.030
                 allow, prob = ml.check(bars_main, threshold=dynamic_ml_min)
                 market_regime = f"BREAKOUT (Giant Candle)"
             elif current_adx <= 20:
@@ -250,7 +250,7 @@ def main():
                     continue
                     
                 is_aligned = (side == h1_trend) or (h1_trend == "BOTH")
-                dynamic_ml_min = 0.550 if is_aligned else 0.650
+                dynamic_ml_min = ML_PROB_MIN if is_aligned else ML_PROB_MIN + 0.030
                 allow, prob = ml.check_sideways(bars_main, threshold=dynamic_ml_min)
                 market_regime = f"SIDEWAYS (ADX={current_adx:.1f})"
                 is_sideways_mode = True
@@ -264,7 +264,7 @@ def main():
                     continue
                     
                 is_aligned = (side == h1_trend) or (h1_trend == "BOTH")
-                dynamic_ml_min = 0.550 if is_aligned else 0.650
+                dynamic_ml_min = ML_PROB_MIN if is_aligned else ML_PROB_MIN + 0.030
                 allow, prob = ml.check(bars_main, threshold=dynamic_ml_min)
                 market_regime = f"TREND (ADX={current_adx:.1f})"
 
@@ -336,17 +336,17 @@ def main():
                 if prob >= 0.900:
                     tier_name = "Sideways A+"
                     tier_desc = "[Mode Sideways] Ultimate Bounce"
-                    sl_pips_final = dynamic_sl_pips
-                    tp_pips_final = 45
-                    be_pips_final = 20
+                    sl_pips_final = 25
+                    tp_pips_final = 30
+                    be_pips_final = 0
                     trail_pips_final = 0
                     tier_multiplier = 1.5
                 else:
                     tier_name = "Sideways Reguler"
                     tier_desc = "[Mode Sideways] Pantulan Tepi"
-                    sl_pips_final = dynamic_sl_pips
-                    tp_pips_final = 40
-                    be_pips_final = 20
+                    sl_pips_final = 25
+                    tp_pips_final = 30
+                    be_pips_final = 0
                     trail_pips_final = 0
                     tier_multiplier = 1.0
             else:

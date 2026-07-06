@@ -82,7 +82,9 @@ def _momentum_expansion(df: pd.DataFrame) -> tuple:
     
     # BRUTAL HONESTY LOGIC: 1 Lilin Raksasa yang besarnya 2x lipat dari rata-rata 5 lilin sebelumnya
     avg_body = body.iloc[-6:-1].mean()
-    is_giant_candle = body.iloc[-1] > (avg_body * 2.0)
+    # Tambahkan filter ATR untuk mencegah "Fake Giant Candle" saat Sideways ekstrim (Noise)
+    current_atr = _atr(df, 14).iloc[-1]
+    is_giant_candle = (body.iloc[-1] > (avg_body * 2.0)) and (body.iloc[-1] > current_atr * 0.8)
     
     # ANTI-FAKEOUT (Rejection Filter):
     # Jika ekor penolakan (wick) terlalu panjang (> 50% dari body), itu adalah ciri khas harga memantul (Exhaustion).

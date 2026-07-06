@@ -21,8 +21,8 @@ def compute_spike(bars_m5: pd.DataFrame) -> dict:
 class MLQuality:
     def __init__(self):
         models_dir = Path(__file__).resolve().parent.parent / "vektor_v6" / "models"
-        model_path = models_dir / "vektor_v6_ml.joblib"
-        sideways_path = models_dir / "vektor_v8_sideways.joblib"
+        model_path = models_dir / "kay-model-tren.joblib"
+        sideways_path = models_dir / "vektor_model_sideways.joblib"
         
         self.model = None
         self.sideways_model = None
@@ -79,7 +79,9 @@ class MLQuality:
         X = X[ALL_FEATURE_COLUMNS].fillna(0).replace([np.inf, -np.inf], 0)
         
         # Tidak ada lagi hotfix pemotongan 28 fitur. Biarkan 31 fitur mengalir penuh.
-        X_v8 = X
+        X_v8 = X.copy()
+        if "M15_dist_to_ema9_ratio" in X_v8.columns:
+            X_v8 = X_v8.drop(columns=["M15_dist_to_ema9_ratio"])
             
         try:
             probs = self.sideways_model.predict_proba(X_v8.values)

@@ -43,7 +43,8 @@ FEATURE_COLS = [
     # Early Entry Trend Features (V7.1)
     "keltner_dist_upper",   # Jarak ke Keltner Upper Band
     "keltner_dist_lower",   # Jarak ke Keltner Lower Band
-    "momentum_exp"          # Momentum Expansion 3 Lilin (+1, 0, -1)
+    "momentum_exp",         # Momentum Expansion 3 Lilin (+1, 0, -1)
+    "dist_to_ema9_ratio"    # Jarak ke EMA 9
 ]
 
 ALL_FEATURE_COLUMNS = [f"M15_{c}" for c in FEATURE_COLS]
@@ -299,6 +300,10 @@ def build_feature_matrix(df: pd.DataFrame) -> pd.DataFrame:
     bull_exp = exp & (c > o) & (c.shift(1) > o.shift(1))
     bear_exp = exp & (c < o) & (c.shift(1) < o.shift(1))
     d["M15_momentum_exp"] = bull_exp.astype(float) - bear_exp.astype(float)
+
+    # 27. Distance to EMA 9 Ratio
+    ema9_dist = _ema(c, 9)
+    d["M15_dist_to_ema9_ratio"] = (((c - ema9_dist) / ema9_dist.replace(0, 1e-9)) * 100).fillna(0).clip(-5.0, 5.0)
 
     available = [col for col in ALL_FEATURE_COLUMNS if col in d.columns]
     return d[available].fillna(0).replace([np.inf, -np.inf], 0)

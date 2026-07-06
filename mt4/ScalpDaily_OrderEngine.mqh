@@ -190,7 +190,7 @@ public:
             double profitPips = (bid - openPrice) / (point * 10);
 
             // Stage 2: Fast breakeven
-            if(profitPips >= m_breakevenTrigger && currentSL < openPrice)
+            if(m_breakevenTrigger > 0 && profitPips >= m_breakevenTrigger && currentSL < openPrice)
             {
                double newSL = NormalizeDouble(openPrice + 4 * point * 10, digits);
                if(OrderModify(ticket, openPrice, newSL, currentTP, 0, clrNONE))
@@ -223,7 +223,7 @@ public:
          {
             double profitPips = (openPrice - ask) / (point * 10);
  
-            if(profitPips >= m_breakevenTrigger && (currentSL > openPrice || currentSL == 0))
+            if(m_breakevenTrigger > 0 && profitPips >= m_breakevenTrigger && (currentSL > openPrice || currentSL == 0))
             {
                double newSL = NormalizeDouble(openPrice - 4 * point * 10, digits);
                if(OrderModify(ticket, openPrice, newSL, currentTP, 0, clrNONE))
